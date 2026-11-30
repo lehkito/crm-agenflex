@@ -65,7 +65,7 @@ function dashboard(rows){
  view.querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>listDialog(...actions[b.dataset.drill]));
 }
 function goArea(name){
- if(name==='Tarefas'&&area!==name){const box=$('#periodBox');box.querySelector('[name=mode]').value='all';for(const b of box.querySelectorAll('[data-period]'))b.setAttribute('aria-pressed',String(b.dataset.period==='all'));for(const el of box.querySelectorAll('label'))el.hidden=true}
+ if(name==='Tarefas'&&area!==name){const box=$('#periodBox');box.querySelector('[name=mode]').value='all';for(const el of box.querySelectorAll('label'))el.hidden=true}
  area=name;panelTab='Indicadores';rollReport=false;reports=catalogOpen=listMode=false;extraView=name==='Tarefas'?'Tarefas':'';
  render();
 }

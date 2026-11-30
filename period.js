@@ -1,5 +1,6 @@
 function calendarRange(mode,today,month,start,end){
  const asDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+ if(mode==='today')return [today,today];
  if(mode==='week'){
    const first=new Date(today+'T12:00:00');first.setDate(first.getDate()-(first.getDay()+6)%7);
    const last=new Date(first);last.setDate(last.getDate()+6);return [asDate(first),asDate(last)];
@@ -13,6 +14,7 @@ function calendarRange(mode,today,month,start,end){
  if(mode==='next')m++;
  if(mode==='previous')m--;
  if(mode==='year'){m=1;count=12}
+ if(mode==='semester'){m=m<=6?1:7;count=6}
  if(mode==='quarter'){m=1+3*Math.floor((m-1)/3);count=3}
  return [asDate(new Date(year,m-1,1)),asDate(new Date(year,m-1+count,0))];
 }
@@ -26,10 +28,9 @@ function setupPeriod(){
  function update(){
   monthInput.parentElement.hidden=mode.value!=='month';
   start.parentElement.hidden=end.parentElement.hidden=mode.value!=='range';
-  for(const b of box.querySelectorAll('[data-period]'))b.setAttribute('aria-pressed',String(b.dataset.period===mode.value));
   render();
  }
- box.onclick=e=>{if(e.target.dataset.period){mode.value=e.target.dataset.period;update()}};
+
  box.onchange=update;
 }
 function periodFilter(){
@@ -43,4 +44,10 @@ function periodFilter(){
   if(mode==='missing')return op.stage!==4&&!date;
   return !invalid&&!!date&&date>=start&&date<=end;
  };
+}
+
+function setPeriodMode(value){
+ const mode=document.querySelector('#periodBox [name=mode]');
+ mode.value=value;
+ mode.dispatchEvent(new Event('change',{bubbles:true}));
 }
