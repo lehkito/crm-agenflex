@@ -60,6 +60,11 @@ function loginScreen(){
    const members=await request('/rest/v1/crm_members?select=user_id',null,session.access_token);
    if(!members.length)throw Error('Solicite a liberação do seu usuário para o CRM.');
    const profiles=await request('/rest/v1/crm_pilot_profiles?select=display_name,is_manager,department&user_id=eq.'+session.user.id,null,session.access_token);profile=profiles[0]&&{name:profiles[0].display_name,department:profiles[0].department,role:profiles[0].is_manager?"Gestor":"Vendedor"};if(!profile)throw Error('Vincule o login ao time do CRM.');
+   if(profile.department==='Hunter' && profile.role!=='Gestor'){
+    if(session.user.app_metadata?.crm_change_password)hunterPassword();
+    else await hunterHome();
+    return;
+   }
    await loadBoard();modal.close();document.querySelector('main').hidden=false;
   }catch(error){session=null;msg.textContent=error.message==='Invalid login credentials'?'E-mail ou senha incorretos.':error.message}
   finally{b.disabled=false}
@@ -117,4 +122,30 @@ async function persistCustomer(customer,items){
 }
 async function removalAction(oid,action,reason){
  await request('/rest/v1/rpc/crm_removal_action',{oid,action,reason},await accessToken());
+}
+
+function hunterExit(){session=null;profile=null;location.reload()}
+function hunterPassword(){
+ show('<form><h2>Crie sua senha de acesso</h2><p>Escolha uma senha pessoal para começar a encaminhar leads.</p>'+field('Nova senha','newPassword','','password','required minlength="8" autocomplete="new-password"')+'<p role="status"></p><button class="primary">Salvar senha</button> <button type="button" data-exit>Sair</button></form>');
+ modal.querySelector('[data-exit]').onclick=hunterExit;
+ modal.oncancel=e=>e.preventDefault();
+ modal.querySelector('form').onsubmit=async e=>{
+  e.preventDefault();const f=e.currentTarget,b=f.querySelector('.primary');b.disabled=true;
+  try{await request('/auth/v1/user',{password:f.elements.newPassword.value},await accessToken(),'PUT');await hunterHome()}
+  catch(err){f.querySelector('[role=status]').textContent=err.message}finally{b.disabled=false}
+ };
+}
+async function hunterHome(){
+ const token=await accessToken();
+ const [people,leads]=await Promise.all([request('/rest/v1/crm_pilot_profiles?select=user_id,display_name,department&is_manager=eq.false&department=in.(Food,Pharma,Direct)&order=display_name',null,token),request('/rest/v1/rpc/crm_hunter_board',{},token)]);
+ document.querySelector('main').hidden=true;
+ show('<div class="row spread"><h2>Hunter · '+esc(profile.name)+'</h2><button data-exit>Sair</button></div><form><h3>Encaminhar lead</h3><div class="row">'+field('Cliente','client')+field('CNPJ','cnpj')+field('E-mail','email','','email')+field('WhatsApp','phone','','tel')+'</div><div class="row">'+field('Item de interesse','item')+field('Bobina','bobina')+field('Peso em kg','kg','','number','required min="0.001" step="0.001"')+'</div><div class="row"><label>Vendedor<select required name="seller"><option value="">Selecione</option>'+people.map(p=>'<option value="'+esc(p.user_id)+'">'+esc(p.display_name)+' · '+esc(p.department)+'</option>').join('')+'</select></label>'+field('Primeiro contato','first_contact','','date')+field('Previsão de fechamento','forecast','','date')+'</div><label>Observações<textarea name="notes"></textarea></label><p role="status"></p><button class="primary">Encaminhar ao vendedor</button></form><div class="row spread"><h3>Meus leads encaminhados</h3><button data-refresh>Atualizar</button></div><div class="board">'+stages.map((name,i)=>'<section class="lane"><h2>'+esc(name)+'</h2>'+leads.filter(l=>l.stage===i).map(l=>'<article class="card"><strong>'+esc(l.client)+'</strong><small>'+esc(l.seller)+' · '+esc(fmt(l.first_contact))+'</small>'+esc(l.result||'')+'</article>').join('')+'</section>').join('')+'</div>');
+ modal.style.width='96vw';modal.style.maxWidth='96vw';modal.style.maxHeight='94dvh';modal.oncancel=e=>e.preventDefault();
+ modal.querySelector('[data-exit]').onclick=hunterExit;
+ modal.querySelector('[data-refresh]').onclick=()=>hunterHome().catch(err=>alert(err.message));
+ const f=modal.querySelector('form');f.onsubmit=async e=>{
+  e.preventDefault();const b=f.querySelector('.primary'),status=f.querySelector('[role=status]');b.disabled=true;
+  try{const lead=Object.fromEntries(new FormData(f));lead.kg=Number(lead.kg);await request('/rest/v1/rpc/crm_hunter_send',lead,await accessToken());f.reset();status.textContent='Lead encaminhado.';await hunterHome()}
+  catch(err){status.textContent=err.message}finally{b.disabled=false}
+ };
 }
