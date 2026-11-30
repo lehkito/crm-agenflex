@@ -32,3 +32,9 @@ dialog:has(.customer-sheet)[open]{box-sizing:border-box;width:96vw;max-width:96v
 .customer-sheet .panel{overflow-x:auto}
 .card.delayed{background:#fff6f5}
 @keyframes latePulse{0%,100%{background:#fff8f7;border-color:#b83435}50%{background:#ffebe8;border-color:#cf4443;box-shadow:0 0 0 3px #c93d3d22}}
+
+#view > .board {
+  align-items: stretch;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
