@@ -1,13 +1,4 @@
 let area='Início',panelTab='Indicadores',audit=[],panelClient='',panelRoll='',filteredBoard=[];
-function repurchase(o,date,expectedClose){
- const copy=structuredClone(o);
- delete copy.leadEntered; delete copy.leadOrigin; delete copy.newItem; delete copy.duplicateOf;
- for(const line of copy.lines||[])delete line.newItem;
- return {...copy,tags:[...new Set([...(Array.isArray(copy.tags)?copy.tags:[]),copy.origin].filter(Boolean))],id:uid(),parent:o.id,orderRef:o.orderRef||o.id,title:'Venda Futura',stage:2,origin:'Carteira',result:'',closed:'',expectedClose,tasks:[task('Entrar em contato com o cliente',date)]};
-}
-function totals(rows){
- return {count:rows.length,kg:rows.reduce((n,o)=>n+Number(o.kg||0),0),value:rows.reduce((n,o)=>n+Number(o.value||0),0)};
-}
 function listDialog(title,rows,split=false){
  const footer=(label,group)=>{const t=totals(group);return '<div><b>'+esc(label)+'</b><span>'+t.count+' oportunidades</span><span>'+kgText(t.kg)+'</span><strong>'+money(t.value)+'</strong></div>'};
  show('<div class="row spread"><h2>'+esc(title)+'</h2><button aria-label="Fechar" onclick="modal.close()">Fechar ×</button></div>'+grid(rows)+'<section class="list-totals">'+(split?footer('Concluídas',rows.filter(o=>o.result==='Concluído'))+footer('Perdidas',rows.filter(o=>o.result==='Perdido')):'')+footer('Total',rows)+'</section>');

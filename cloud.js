@@ -1,43 +1,9 @@
 const endpoint='https://gnnlhovyeozlvqmxdtxs.supabase.co';
 const publicKey='sb_publishable_iA2Z6bMnvxYuq40eilvrhA_6kTqMjag';
 let session=null, baseline=new Map(),busy=false;
-async function request(path, body, token, method){
- const response=await fetch(endpoint+path,{method:method||(body?'POST':'GET'),headers:{apikey:publicKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
- const text=await response.text();
- const result=text?JSON.parse(text):null;
- if(!response.ok)throw Error(result?.message||result?.msg||result?.error_description||'Falha na conexão.');
- return result;
-}
 async function accessToken(){
  if(session.expires_at*1000<Date.now()+60000)session=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token});
  return session.access_token;
-}
-async function loadBoard(){
- const token=await accessToken();
- await Promise.all([loadCatalog(token),loadManagement(token)]);
- audit=profile?.role==='Gestor'?await fetchRows('crm_removals','*','requested_at.desc,id',token):[];
- clients=await fetchRows('crm_clients','*','cnpj',token);
- const rows=[];
- let page;
- do{
-  page=await request('/rest/v1/crm_opportunities?select=id,record,revision,seller_id&order=id&limit=500&offset='+rows.length,null,token);
-  rows.push(...page);
- }while(page.length===500);
- baseline=new Map(rows.map(r=>[r.id,{revision:r.revision,json:JSON.stringify({...r.record,sellerId:r.seller_id})}]));
- data=rows.map(r=>({...r.record,sellerId:r.seller_id}));
- render();
-}
-async function save(){
- if(busy)return;
- busy=true;document.querySelector('main').inert=true;
- const changes=data.filter(o=>JSON.stringify(o)!==baseline.get(o.id)?.json).map(record=>({record,revision:baseline.get(record.id)?.revision||0}));
- try{
-  if(changes.length)await request('/rest/v1/rpc/crm_save_changes',{changes},await accessToken());
-  await loadBoard();
- }catch(error){
-  alert('Verifique o quadro atualizado antes de tentar novamente. '+error.message);
-  try{await loadBoard()}catch{location.reload()}
- }finally{busy=false;document.querySelector('main').inert=false}
 }
 function loginScreen(){
  document.querySelector('main').hidden=true;
@@ -71,11 +37,6 @@ function loginScreen(){
  };
 }
 
-async function fetchRows(table,columns,order,token){
- const rows=[];let page;
- do{page=await request('/rest/v1/'+table+'?select='+columns+'&order='+order+'&limit=500&offset='+rows.length,null,token);rows.push(...page)}while(page.length===500);
- return rows;
-}
 async function loadCatalog(token){catalog=await fetchRows('crm_client_items','*','name,id',token)}
 async function addCatalogItem(item){
  const token=await accessToken();
