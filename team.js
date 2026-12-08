@@ -14,11 +14,22 @@ function clientDetail(key){
  const items=catalog.filter(i=>i.cnpj===key&&!i.archived);
  const tasks=ops.flatMap(o=>(o.tasks||[]).map(t=>[esc(t.name),esc(o.title),fmt(t.date),t.done?'Concluída':'Aberta']));
  const notes=ops.filter(o=>o.notes).map(o=>[esc(o.title),'<span class="notes-text">'+esc(o.notes)+'</span>']);
- show('<section class="customer-sheet"><header><h2>'+esc(c.name)+'</h2><button onclick="modal.close()">Fechar</button></header><p>'+esc(cnpjMask(c.cnpj))+' · '+esc(c.email)+' · '+esc(displayPhone(c.phone))+'</p><h3>Itens</h3>'+table(['Item','Material','Bobina'],items.map(i=>[esc(i.name),esc(i.material),esc(i.bobina)]))+'<h3>Oportunidades</h3>'+grid(ops)+'<h3>Tarefas</h3>'+table(['Tarefa','Oportunidade','Data','Status'],tasks)+'<h3>Observações</h3>'+table(['Oportunidade','Observações'],notes)+'<h3>Histórico de compras</h3>'+table(['Item','Datas de compra','Intervalo médio','Próxima estimativa'],history)+'</section>');
+ show('<section class="customer-sheet"><header><h2>'+esc(c.name)+'</h2><button onclick="modal.close()">Fechar</button></header><p>'+esc(cnpjMask(c.cnpj))+' · '+esc(c.email)+' · '+esc(displayPhone(c.phone))+' · '+esc(c.contact_name||'Contato não informado')+' · '+whatsappLink(c.phone)+'</p><h3>Itens</h3>'+table(['Item','Material','Bobina'],items.map(i=>[esc(i.name),esc(i.material),esc(i.bobina)]))+'<h3>Oportunidades</h3>'+grid(ops)+'<h3>Tarefas</h3>'+table(['Tarefa','Oportunidade','Data','Status'],tasks)+'<h3>Observações</h3>'+table(['Oportunidade','Observações'],notes)+'<h3>Histórico de compras</h3>'+table(['Item','Datas de compra','Intervalo médio','Próxima estimativa'],history)+'</section>');
  modal.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>edit(data.find(o=>o.id===b.dataset.open)));
 }
 function showExtra(rows){
- if(extraView==='Clientes'){ $('#view').innerHTML=table(['Cliente','CNPJ','Contato',''],clients.map(c=>[esc(c.name),esc(cnpjMask(c.cnpj)),esc(c.email),'<button data-client="'+esc(c.cnpj)+'">Ver histórico</button>']));return}
+ if(extraView==='Clientes'){
+  const view=$('#view');
+  view.innerHTML=table(['Cliente','CNPJ','Contato','WhatsApp','Ações'],clients.map(c=>{
+   const key=esc(c.cnpj);
+   const actions=profile.role==='Gestor'||myWallet(c.seller_id)?' <button data-edit-customer="'+key+'">Editar cadastro</button> <button data-archive-customer="'+key+'">Excluir cadastro</button>':'';
+   return [esc(c.name),esc(cnpjMask(c.cnpj)),esc(c.contact_name||'Não informado'),whatsappLink(c.phone),'<button data-client="'+key+'">Ver histórico</button>'+actions];
+  }));
+  for(const button of view.querySelectorAll('[data-edit-customer],[data-archive-customer]')){
+   button.onclick=()=>manageCustomer(clients.find(c=>c.cnpj===(button.dataset.editCustomer||button.dataset.archiveCustomer)),button.hasAttribute('data-archive-customer'));
+  }
+  return;
+ }
  if(extraView==='Tarefas'){tasksView(rows);return}
 
  $('#view').innerHTML=grid(rows);
@@ -122,7 +133,7 @@ function registerCustomer(){
  const select=(title,name,list)=>'<label>'+title+' *<select name="'+name+'" required><option value="">Selecione</option>'+options(list,list.length===1?list[0]:null)+'</select></label>';
  show(form('Novo cadastro de cliente',
    field('Cliente (Nome fantasia) *','client')+field('CNPJ *','cnpj')+
-   field('E-mail do cliente *','email','','email')+field('WhatsApp do cliente *','phone','','tel')+
+   field('Nome do contato no WhatsApp','contact_name','','text','')+field('E-mail do cliente *','email','','email')+field('WhatsApp do cliente *','phone','','tel')+
    field('Vendedor *','owner',seller,'text','required readonly')+
    select('Departamento (time)','department',departments)+
    select('Origem','origin',['Marketing','Feira','Carteira','Indicação','Prospecção'])+
@@ -143,7 +154,7 @@ function registerCustomer(){
    const e=f.elements,msg=f.querySelector('[role=status]'),button=f.querySelector('.primary');
    const cnpj=formatCnpj(e.cnpj.value);
    if(!cnpj||!whatsappUrl(e.phone.value)){msg.textContent='Confira o CNPJ e o WhatsApp com DDD.';return}
-   const customer={cnpj:clientKey(cnpj),name:e.client.value.trim(),email:e.email.value.trim(),phone:canonicalPhone(e.phone.value),department:e.department.value,origin:e.origin.value};
+   const customer={cnpj:clientKey(cnpj),name:e.client.value.trim(),contact_name:e.contact_name.value.trim(),email:e.email.value.trim(),phone:canonicalPhone(e.phone.value),department:e.department.value,origin:e.origin.value};
    const items=Array.from(rows.children,row=>({id:uid(),name:row.querySelector('[name=description]').value.trim(),material:row.querySelector('select').value,bobina:row.querySelector('[name=spec]').value.trim()}));
    button.disabled=true;
    try{
@@ -157,5 +168,21 @@ function registerCustomer(){
        modal.querySelector('[name=existing]').value=customer.cnpj;
      };
    }catch(err){msg.textContent=/duplicate|unique/i.test(err.message)?'CNPJ ou item já cadastrado. Confira os dados.':err.message;button.disabled=false}
+ };
+}
+
+function manageCustomer(c,archive){
+ if(!c)return;
+ const fields=archive?'<p>Excluir <strong>'+esc(c.name)+'</strong> da lista de clientes? As oportunidades e as vendas continuam no histórico.</p>':
+  field('Nome fantasia','name',c.name)+field('Nome do contato no WhatsApp','contact_name',c.contact_name||'','text','')+field('E-mail','email',c.email,'email')+field('WhatsApp','phone',displayPhone(c.phone),'tel');
+ show(form(archive?'Excluir cadastro':'Editar cadastro',fields+'<p role="status"></p>'));
+ const f=modal.querySelector('form'),button=f.querySelector('.primary');
+ if(archive)button.textContent='Confirmar exclusão';
+ f.onsubmit=async e=>{
+  e.preventDefault();button.disabled=true;
+  try{
+   await request('/rest/v1/rpc/crm_manage_customer',{customer_key:c.cnpj,changes:Object.fromEntries(new FormData(f)),archive},await accessToken());
+   await loadBoard();modal.close();
+  }catch(error){f.querySelector('[role=status]').textContent=error.message;button.disabled=false}
  };
 }

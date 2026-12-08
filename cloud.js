@@ -16,7 +16,7 @@ async function loadBoard(){
  const token=await accessToken();
  await Promise.all([loadCatalog(token),loadManagement(token)]);
  audit=profile?.role==='Gestor'?await fetchRows('crm_removals','*','requested_at.desc,id',token):[];
- clients=await fetchRows('crm_clients','*','cnpj',token);
+ clients=(await fetchRows('crm_clients','*','cnpj',token)).filter(c=>!c.archived_at);
  const rows=[];
  let page;
  do{

@@ -28,7 +28,7 @@ function emptyLane(stage,beforePeriod){
 function whatsappUrl(phone){const d=canonicalPhone(phone);return d?'https://wa.me/'+d:''}
 function whatsappLink(phone){
  const url=whatsappUrl(phone);
- return url?'<a href="'+url+'" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>':'';
+ return url?'<a href="whatsapp://send?phone='+canonicalPhone(phone)+'">Abrir no aplicativo</a> · <a href="https://web.whatsapp.com/send?phone='+canonicalPhone(phone)+'" target="_blank" rel="noopener noreferrer">WhatsApp Web</a>':'';
 }
 function hasDatedTask(o){return o.tasks.some(t=>t.name?.trim()&&t.date)}
 function edit(o,targetStage){
